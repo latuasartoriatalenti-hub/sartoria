@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; frame-src https://latuasartoria-98331.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>Area riservata — Sartoria Talenti</title>
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/admin.css">
+<script type="module" src="js/admin.js"></script>
+</head>
+<body>
+
+<!-- Caricamento -->
+<div class="boot" id="boot"><span class="spinner" aria-hidden="true"></span><span>Verifica accesso…</span></div>
+
+<!-- Login -->
+<section class="login" id="loginView" hidden>
+    <div class="login-card">
+        <img src="logo.png" alt="" width="56" height="56">
+        <h1>Area riservata</h1>
+        <p class="login-sub">Accesso riservato all'amministratrice del sito.</p>
+        <p class="login-err" id="loginErr" role="alert"></p>
+        <button class="btn btn-line btn-block" id="googleBtn" type="button">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9a5 5 0 0 1-2.2 3.3v2.7h3.6c2.1-1.9 3.3-4.8 3.3-8z"/><path fill="#34A853" d="M12 23c3 0 5.5-1 7.3-2.7l-3.6-2.8c-1 .7-2.2 1.1-3.7 1.1-2.9 0-5.3-1.9-6.2-4.5H2.1v2.8A11 11 0 0 0 12 23z"/><path fill="#FBBC05" d="M5.8 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.1a11 11 0 0 0 0 9.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3.1.6 4.2 1.7l3.2-3.2A11 11 0 0 0 2.1 7.1l3.7 2.8C6.7 7.3 9.1 5.4 12 5.4z"/></svg>
+            Accedi con Google
+        </button>
+        <a class="back" href="index.html">Torna al sito</a>
+    </div>
+</section>
+
+<!-- Non autorizzato -->
+<section class="login" id="deniedView" hidden>
+    <div class="login-card">
+        <h1>Account non autorizzato</h1>
+        <p class="login-sub">Hai effettuato l'accesso, ma questo account non è nell'elenco degli amministratori. Per abilitarlo, aggiungi questo UID nella Console Firebase → Firestore → raccolta <b>admins</b>:</p>
+        <div class="uid-box"><code id="deniedUid"></code><button class="btn btn-line btn-sm" id="copyUid" type="button">Copia</button></div>
+        <button class="btn btn-red btn-block" id="deniedLogout" type="button">Esci</button>
+    </div>
+</section>
+
+<!-- App -->
+<div class="app" id="appView" hidden>
+    <aside class="side" id="side">
+        <div class="side-brand"><img src="logo.png" alt="" width="34" height="34"><span>Sartoria<br><em>pannello</em></span></div>
+        <nav class="side-nav" id="sideNav" aria-label="Sezioni del pannello"></nav>
+        <div class="side-foot">
+            <div class="me"><span class="me-dot"></span><span id="meEmail"></span></div>
+            <a class="btn btn-line btn-sm" href="index.html" target="_blank" rel="noopener">Apri il sito</a>
+            <button class="btn btn-line btn-sm" id="logoutBtn" type="button">Esci</button>
+        </div>
+    </aside>
+    <div class="main">
+        <header class="main-top">
+            <button class="side-toggle" id="sideToggle" aria-label="Menu" aria-expanded="false"><span></span><span></span></button>
+            <h1 id="viewTitle">Dashboard</h1>
+            <span class="live" title="Dati aggiornati in tempo reale"><span class="live-dot"></span>In tempo reale</span>
+        </header>
+        <main class="view" id="view" tabindex="-1"></main>
+    </div>
+</div>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+</body>
+</html>

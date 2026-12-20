@@ -1,0 +1,162 @@
+rules_version = '2';
+
+// ─────────────────────────────────────────────────────────────
+//  Sartoria Talenti — Firestore Security Rules
+//  Visitatori: accesso anonimo Firebase (nessuna registrazione).
+//  Admin: solo gli UID presenti in /admins/{uid} (creati a mano
+//  dalla Console Firebase — il client non può scriverli).
+// ─────────────────────────────────────────────────────────────
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Helpers ──────────────────────────────────────────────
+    function signedIn()  { return request.auth != null; }
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.firebase.sign_in_provider != 'anonymous'
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function isVisitor() { return signedIn(); }
+    function notBanned() {
+      return !exists(/databases/$(database)/documents/banned/$(request.auth.uid));
+    }
+    function d()   { return request.resource.data; }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function workExists(id) {
+      return exists(/databases/$(database)/documents/works/$(id));
+    }
+    function reactionTypes() {
+      return ['wow','love','bravo','incredible','super','interesting','idea','meh','improve'];
+    }
+    function throttlePath() {
+      return /databases/$(database)/documents/throttle/$(request.auth.uid);
+    }
+
+    // ── Admin allow-list (sola lettura per l'admin stesso) ───
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+
+    // ── Utenti bloccati ──────────────────────────────────────
+    match /banned/{uid} {
+      allow read, write: if isAdmin();
+    }
+
+    // ── Contenuti del sito (testi, orari, banner, SEO, tema) ─
+    match /site/{docId} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && docId in ['content','hours','banner','seo','theme'];
+    }
+
+    // ── Lavori / foto ────────────────────────────────────────
+    match /works/{workId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && d().keys().hasOnly(['title','description','image','category','order','published','createdAt','updatedAt'])
+        && str(d().title, 1, 120)
+        && d().image is string && d().image.size() >= 1 && d().image.size() <= 700000
+        // solo: percorso relativo sicuro, URL https, oppure foto JPEG caricata dal pannello
+        && (d().image.size() <= 500
+              ? d().image.matches('^(https://[^\\s"<>]+|[A-Za-z0-9_./ -]+)$')
+              : d().image.matches('^data:image/jpeg;base64,.*'))
+        && (!('description' in d()) || str(d().description, 0, 600))
+        && (!('category' in d()) || str(d().category, 0, 60))
+        && (!('order' in d()) || d().order is number)
+        && (!('published' in d()) || d().published is bool);
+      allow delete: if isAdmin();
+    }
+
+    // ── Reazioni: 1 per visitatore per foto, ID = workId_uid ─
+    match /reactions/{rid} {
+      allow read: if true;
+      allow create: if isVisitor() && notBanned()
+        && rid == d().workId + '_' + request.auth.uid
+        && d().keys().hasOnly(['workId','uid','type','at'])
+        && d().uid == request.auth.uid
+        && d().type in reactionTypes()
+        && d().at == request.time
+        && workExists(d().workId);
+      allow update: if isVisitor() && notBanned()
+        && resource.data.uid == request.auth.uid
+        && d().diff(resource.data).affectedKeys().hasOnly(['type','at'])
+        && d().type in reactionTypes()
+        && d().at == request.time
+        && request.time > resource.data.at + duration.value(1, 's');
+      allow delete: if (isVisitor() && resource.data.uid == request.auth.uid) || isAdmin();
+    }
+
+    // ── Commenti (foto + opinioni sul sito con workId "__site") ─
+    match /comments/{cid} {
+      allow read: if true;
+      allow create: if isVisitor() && notBanned()
+        && d().keys().hasOnly(['workId','uid','name','text','parentId','quick','at'])
+        && d().uid == request.auth.uid
+        && str(d().workId, 1, 60)
+        && (d().workId == '__site' || (workExists(d().workId)
+              && get(/databases/$(database)/documents/works/$(d().workId)).data.get('published', true) == true))
+        && str(d().name, 0, 40)
+        && str(d().text, 1, 500)
+        && (d().parentId == null || (d().parentId is string
+              && exists(/databases/$(database)/documents/comments/$(d().parentId))
+              && get(/databases/$(database)/documents/comments/$(d().parentId)).data.workId == d().workId))
+        && d().quick is bool
+        && d().at == request.time
+        // anti-spam lato server: 15 s tra un commento e l'altro
+        && getAfter(throttlePath()).data.lastComment == request.time
+        // il throttle è legato a UN solo commento: impossibile inviarne tanti in un unico batch
+        && getAfter(throttlePath()).data.lastId == cid
+        && (!exists(throttlePath())
+            || get(throttlePath()).data.lastComment < request.time - duration.value(15, 's'));
+      allow update: if false;
+      allow delete: if (isVisitor() && resource.data.uid == request.auth.uid) || isAdmin();
+    }
+
+    // ── Like / dislike sui commenti: ID = commentId_uid ──────
+    match /votes/{vid} {
+      allow read: if true;
+      allow create: if isVisitor() && notBanned()
+        && vid == d().cid + '_' + request.auth.uid
+        && d().keys().hasOnly(['cid','uid','v','at'])
+        && d().uid == request.auth.uid
+        && d().v in [1, -1]
+        && d().at == request.time
+        && exists(/databases/$(database)/documents/comments/$(d().cid));
+      allow update: if isVisitor() && notBanned()
+        && resource.data.uid == request.auth.uid
+        && d().diff(resource.data).affectedKeys().hasOnly(['v','at'])
+        && d().v in [1, -1]
+        && d().at == request.time
+        && request.time > resource.data.at + duration.value(1, 's');
+      allow delete: if (isVisitor() && resource.data.uid == request.auth.uid) || isAdmin();
+    }
+
+    // ── Valutazione a stelle del sito: 1 per visitatore ──────
+    match /ratings/{uid} {
+      allow read: if true;
+      allow create, update: if isVisitor() && notBanned()
+        && request.auth.uid == uid
+        && d().keys().hasOnly(['stars','at'])
+        && d().stars is int && d().stars >= 1 && d().stars <= 5
+        && d().at == request.time
+        && (resource == null || request.time > resource.data.at + duration.value(3, 's'));
+      allow delete: if isAdmin();
+    }
+
+    // ── Throttle anti-spam (privato per ogni visitatore) ─────
+    match /throttle/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && d().keys().hasOnly(['lastComment','lastId'])
+        && d().lastComment == request.time
+        && d().lastId is string;
+      allow delete: if false;
+    }
+
+    // Tutto il resto è chiuso.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
