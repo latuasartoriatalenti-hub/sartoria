@@ -353,7 +353,7 @@ h3{ font-size:1.5rem; }
 .footer{ background:var(--ink); color:#D9CFD1; padding:48px 0 96px; font-size:14px; }
 .footer-inner{ display:grid; grid-template-columns:1fr auto; gap:10px 24px; }
 .footer-brand{ display:flex; align-items:center; gap:10px; font-family:var(--script); font-size:2rem; color:#fff; }
-.footer-brand img{ filter:brightness(0) invert(1); opacity:.9; }
+.footer-brand img{ width:44px; height:44px; padding:3px; border-radius:50%; background:#fff; object-fit:contain; }
 .footer p{ margin:0; }
 .footer-addr{ align-self:center; text-align:right; }
 .footer a{ color:#fff; text-underline-offset:3px; }
